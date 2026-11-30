@@ -365,4 +365,61 @@ EOF
 )
 psql --csv -t -c "$insert_carpooling_routes"
 
+# --------------------
+
+# rename schema, check that function-based features to still work
+psql -c 'ALTER SCHEMA sample RENAME TO sample_2'
+
+digest_2=$(psql --csv -t -c 'SELECT sample_2.gtfs_feed_digest()' | head -n 1)
+if [[ "$digest_2" != "$GTFS_FEED_DIGEST" ]]; then
+	echo "invalid gtfs_feed_digest(): $digest_2" 1>&2
+	exit 1
+fi
+
+frequencies_it_query_2=$(cat << EOF
+SELECT t_departure, stop_sequence, stop_id, frequencies_it
+FROM sample_2.arrivals_departures
+WHERE trip_id = 'b-downtown-on-working-days' AND "date" = '2019-05-29' AND frequencies_it = 3
+EOF
+)
+frequencies_it_rows_2="$(psql --csv -t -c "$frequencies_it_query_2")"
+if [[ "$frequencies_it_rows_2" != "$frequencies_it_expected" ]]; then
+	echo "arrivals_departures with frequencies_it=3" 1>&2
+	exit 1
+fi
+
+# todo: handle schema renames
+# row_exists_test_query_2=$(cat << EOF
+# SELECT
+# 	sample_2.row_exists('stops', 'stop_id', 'airport-2-boarding', NULL, NULL) AS stop_id_1,
+# 	sample_2.row_exists('stops', 'stop_id', 'non-existent', NULL, NULL) AS stop_id_2
+# EOF
+# )
+# row_exists_test_expected_2=$(cat << EOF
+# stop_id_1,stop_id_2
+# t,f
+# EOF
+# )
+# row_exists_test_results_2="$(psql --csv -c "$row_exists_test_query_2")"
+# if [[ "$row_exists_test_results_2" != "$row_exists_test_expected_2" ]]; then
+# 	echo "unexpected row_exists() test results" 1>&2
+# 	exit 1
+# fi
+
+stops_translated_query_2=$(cat << EOF
+SELECT
+	stop_id,
+	stop_name, stop_name_lang,
+	stop_desc, stop_desc_lang,
+	stop_url, stop_url_lang
+FROM sample_2.stops_translated
+WHERE stop_id LIKE 'airport%'
+EOF
+)
+stops_translated_rows_2="$(psql --csv -t -c "$stops_translated_query_2")"
+if [[ "$stops_translated_rows_2" != "$stops_translated_expected" ]]; then
+	echo "stops_translated with stop_id=airport*" 1>&2
+	exit 1
+fi
+
 echo 'works ✔'
