@@ -162,6 +162,47 @@ if [[ "$exact1" != "exact" ]]; then
 	exit 1
 fi
 
+# assert that `row_exists()` works as intended
+row_exists_test_query=$(cat << EOF
+SELECT
+	sample.row_exists('stops', 'stop_id', 'airport-2-boarding', NULL, NULL) AS stop_id_1,
+	sample.row_exists('stops', 'stop_name', 'pl. 2 boarding', NULL, NULL) AS stop_name_1,
+	sample.row_exists('stops', 'stop_id', 'non-existent', NULL, NULL) AS stop_id_2,
+	sample.row_exists('stops', 'stop_name', 'non-existent', NULL, NULL) AS stop_name_2,
+	sample.row_exists('stops', 'stop_id', 'airport-2', 'parent_station', 'airport') AS stop_id_parent_1, -- with valid parent_station
+	sample.row_exists('stops', 'stop_name', 'Platform 2', 'parent_station', 'airport') AS stop_name_parent_1, -- with valid parent_station
+	sample.row_exists('stops', 'stop_id', 'airport-2', 'parent_station', 'non-existent') AS stop_id_parent_2, -- with invalid parent_station
+	sample.row_exists('stops', 'stop_name', 'Platform 2', 'parent_station', 'non-existent') AS stop_name_parent_2 -- with invalid parent_station
+	-- todo: assert that it fails with 2 rows
+EOF
+)
+row_exists_test_results="$(psql --csv -c "$row_exists_test_query")"
+row_exists_test_expected=$(cat << EOF
+stop_id_1,stop_name_1,stop_id_2,stop_name_2,stop_id_parent_1,stop_name_parent_1,stop_id_parent_2,stop_name_parent_2
+t,t,f,f,t,t,f,f
+EOF
+)
+if [[ "$row_exists_test_results" != "$row_exists_test_expected" ]]; then
+	echo "unexpected row_exists() test results" 1>&2
+	exit 1
+fi
+row_exists_invalid_col_test_1_query=$(cat << EOF
+SELECT sample.row_exists('stops', 'stop_id', 'airport-2', 'non-existent', 'airport') AS stop_id_col_1 -- with invalid column B, should fail
+EOF
+)
+if psql --csv --quiet -c "$row_exists_invalid_col_test_1_query" &>/dev/null; then
+	echo "row_exists() did not fail despite invalid column B" 1>&2
+	exit 1
+fi
+row_exists_invalid_col_test_2_query=$(cat << EOF
+SELECT sample.row_exists('stops', 'stop_name', 'Platform 2', 'non-existent', 'airport') AS stop_name_col_1 -- with invalid column B, should fail
+EOF
+)
+if psql --csv --quiet -c "$row_exists_invalid_col_test_2_query" &>/dev/null; then
+	echo "row_exists() did not fail despite invalid column B" 1>&2
+	exit 1
+fi
+
 stops_translations=$(cat << EOF
 	SELECT translation, language
 	FROM sample.translations
