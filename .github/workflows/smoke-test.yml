@@ -30,7 +30,7 @@ jobs:
     - name: setup Node
       uses: actions/setup-node@v7
       with:
-        node-version: '20.x'
+        node-version: '22.x'
     - name: install sponge (moreutils)
       run: sudo apt install -y moreutils
 
@@ -45,7 +45,7 @@ jobs:
       run: |
         docker run -d \
           -e POSTGRES_USER=$PGUSER -e POSTGRES_PASSWORD=$PGPASSWORD -e POSTGRES_DB=$PGDATABASE \
-          -p 5432:5432 postgis/postgis:14-3.5-alpine \
+          -p 5432:5432 postgis/postgis:15-3.7-alpine \
           -c timezone=Europe/Berlin
       env:
         PGUSER: postgres
