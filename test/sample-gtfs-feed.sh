@@ -15,6 +15,7 @@ export GTFS_FEED_DIGEST=a1b2d3d4
 
 # --lower-case-lang-codes: Even though sample-gtfs-feed@0.11.2 *does not* contain invalid-case language codes (e.g. de_aT or de-at), we check that with --lower-case-lang-codes valid ones are still accepted.
 ../cli.js -d --import-metadata \
+	--schema sample \
 	--trips-without-shape-id \
 	--lower-case-lang-codes \
 	--route-types-schemes google-extended,french-carpooling,otp-carpooling \
@@ -32,7 +33,7 @@ export GTFS_FEED_DIGEST=a1b2d3d4
 	../node_modules/sample-gtfs-feed/gtfs/translations.txt \
 	| sponge | psql -b
 
-digest=$(psql --csv -t -c 'SELECT gtfs_feed_digest()' | head -n 1)
+digest=$(psql --csv -t -c 'SELECT sample.gtfs_feed_digest()' | head -n 1)
 if [[ "$digest" != "$GTFS_FEED_DIGEST" ]]; then
 	echo "invalid gtfs_feed_digest(): $digest" 1>&2
 	exit 1
@@ -40,7 +41,7 @@ fi
 
 query=$(cat << EOF
 select extract(epoch from t_arrival)::integer as t_arrival
-from arrivals_departures
+from sample.arrivals_departures
 where route_id = 'D'
 order by t_arrival
 EOF
@@ -64,7 +65,7 @@ arrs_deps_b_downtown_on_working_days=$(cat << EOF
 		extract(epoch from t_arrival)::integer as arr,
 		extract(epoch from t_departure)::integer as dep,
 		frequencies_row, frequencies_it
-	FROM arrivals_departures
+	FROM sample.arrivals_departures
 	WHERE trip_id = 'b-downtown-on-working-days'
 	ORDER BY t_departure
 	LIMIT 2
@@ -87,7 +88,7 @@ cons_b_downtown_on_working_days=$(cat << EOF
 		extract(epoch from t_departure)::integer as dep,
 		to_stop_sequence,
 		extract(epoch from t_arrival)::integer as arr
-	FROM connections
+	FROM sample.connections
 	WHERE trip_id = 'b-downtown-on-working-days'
 	ORDER BY t_departure
 	LIMIT 1
@@ -103,7 +104,7 @@ connection_during_dst=$(cat << EOF
 	SELECT
 		from_stop_sequence,
 		extract(epoch from t_departure)::integer as dep
-	FROM connections
+	FROM sample.connections
 	WHERE trip_id = 'during-dst-1'
 	AND t_departure = '2019-03-31T01:58+01'
 EOF
@@ -119,7 +120,7 @@ airport_levels=$(cat << EOF
 		level_id,
 		level_index,
 		level_name
-	FROM levels
+	FROM sample.levels
 	WHERE level_id LIKE 'airport-%'
 	ORDER BY level_index
 	LIMIT 1
@@ -135,7 +136,7 @@ airportPathway=$(cat << EOF
 	SELECT
 		pathway_mode,
 		is_bidirectional
-	FROM pathways
+	FROM sample.pathways
 	WHERE from_stop_id = 'airport-entrance'
 	AND to_stop_id = 'airport-1-access'
 	LIMIT 1
@@ -149,7 +150,7 @@ fi
 
 timepoint_exact=$(cat << EOF
 	SELECT timepoint
-	FROM stop_times
+	FROM sample.stop_times
 	WHERE timepoint = 'exact'
 	AND stop_sequence_consec = 0
 	LIMIT 1
@@ -163,7 +164,7 @@ fi
 
 stops_translations=$(cat << EOF
 	SELECT translation, language
-	FROM translations
+	FROM sample.translations
 	WHERE table_name = 'stops' AND field_name = 'stop_name'
 	AND language = 'de-DE'
 	AND record_id = 'airport-entrance'
@@ -180,7 +181,7 @@ stops_translated=$(cat << EOF
 		stop_id,
 		stop_name,
 		stop_name_lang
-	FROM stops_translated
+	FROM sample.stops_translated
 	WHERE (stop_name_lang IS NULL or stop_name_lang = 'de-DE')
 	AND stop_id = 'airport-entrance'
 EOF
@@ -194,7 +195,7 @@ fi
 wheelchair_accessible_arrs_deps_query=$(cat << EOF
 SELECT DISTINCT ON (trip_id)
 	trip_id, wheelchair_accessible
-FROM arrivals_departures
+FROM sample.arrivals_departures
 WHERE route_id = ANY(ARRAY['A', 'B'])
 ORDER BY trip_id
 EOF
@@ -217,7 +218,7 @@ fi
 bikes_allowed_arrs_deps_query=$(cat << EOF
 SELECT DISTINCT ON (trip_id)
 	trip_id, bikes_allowed
-FROM arrivals_departures
+FROM sample.arrivals_departures
 WHERE route_id = ANY(ARRAY['A', 'B'])
 ORDER BY trip_id
 EOF
@@ -239,7 +240,7 @@ fi
 
 frequencies_it_query=$(cat << EOF
 SELECT t_departure, stop_sequence, stop_id, frequencies_it
-FROM arrivals_departures
+FROM sample.arrivals_departures
 WHERE trip_id = 'b-downtown-on-working-days' AND "date" = '2019-05-29' AND frequencies_it = 3
 EOF
 )
@@ -257,7 +258,7 @@ fi
 
 frequencies_it_connections_query=$(cat << EOF
 SELECT from_stop_sequence, t_departure, t_arrival, frequencies_it
-FROM connections
+FROM sample.connections
 WHERE trip_id = 'b-downtown-on-working-days'
 AND "date" = '2019-03-08'
 AND frequencies_row = 1
@@ -283,7 +284,7 @@ SELECT
 	stop_name, stop_name_lang,
 	stop_desc, stop_desc_lang,
 	stop_url, stop_url_lang
-FROM stops_translated
+FROM sample.stops_translated
 WHERE stop_id LIKE 'airport%'
 EOF
 )
@@ -305,7 +306,7 @@ if [[ "$stops_translated_rows" != "$stops_translated_expected" ]]; then
 fi
 
 insert_carpooling_routes=$(cat << EOF
-	INSERT INTO routes (
+	INSERT INTO sample.routes (
 		route_id,
 		agency_id,
 		route_type
