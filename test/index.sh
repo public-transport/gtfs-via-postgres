@@ -17,6 +17,7 @@ psql -t -c 'SELECT version()'
 ./routes-without-agency-id.sh
 ./stops-without-level-id.sh
 ./invalid-empty-agency-id.sh
+./single-agency-without-agency-id.sh
 ./multiple-schemas.sh
 ./shapes-srid.sh
 
