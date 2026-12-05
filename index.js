@@ -9,6 +9,7 @@ const {Stringifier} = require('csv-stringify')
 const formatters = require('./lib')
 const getDependencies = require('./lib/deps')
 const pkg = require('./package.json')
+const {DEFAULT_AGENCY_ID} = require('./lib/agency')
 
 const convertGtfsToSql = async function* (files, opt = {}) {
 	opt = {
@@ -218,6 +219,21 @@ LANGUAGE sql;
 	const nrOfRowsByName = new Map()
 	const workingState = {
 		nrOfRowsByName,
+		onlyAgencyId: null,
+	}
+
+	// The GTFS spec allows agency.agency_id to be empty if there is exactly one agency in the feed.
+	// We count the agencies (stopping at 2), so that lib/agency.js can fall back to a default agency_id.
+	// We only do this for file paths, because a Readable stream can't be read twice.
+	// see also https://github.com/public-transport/gtfs-via-postgres/issues/73
+	if (tasks.agency && 'string' === typeof tasks.agency.file) {
+		let nrOfAgencies = 0
+		for await (const _ of await readCsv(tasks.agency.file)) {
+			if (++nrOfAgencies >= 2) break
+		}
+		if (nrOfAgencies === 1) {
+			workingState.onlyAgencyId = DEFAULT_AGENCY_ID
+		}
 	}
 
 	for (const name of order) {
