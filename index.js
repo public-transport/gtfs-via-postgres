@@ -24,6 +24,7 @@ const convertGtfsToSql = async function* (files, opt = {}) {
 		routesWithoutAgencyId: false,
 		stopsWithoutLevelId: !files.some(f => f.name === 'levels'),
 		stopsLocationIndex: false,
+		stopsNameSearch: false,
 		lowerCaseLanguageCodes: false,
 		statsByRouteIdAndDate: 'none',
 		statsByAgencyIdAndRouteIdAndStopAndHour: 'none',

@@ -178,6 +178,8 @@ Options:
                                     Default if levels.txt has not been provided.
     --stops-location-index        Create a spatial index on stops.stop_loc for efficient
                                     queries by geolocation.
+    --stops-name-search           Create a full-text index and a search_stops_by_name
+                                    function for searching stop names.
     --lower-case-lang-codes       Accept Language Codes (e.g. in feed_info.feed_lang)
                                     with a different casing than the official BCP-47
                                     language tags (as specified by the GTFS spec),
@@ -300,6 +302,18 @@ In the nested `SELECT` query, you can use features like `WHERE`, `ORDER BY` and 
 ### Querying stops by location efficiently
 
 If you want to find stops by (geo)location, run `gtfs-via-postgres` with `--stops-location-index`. This will create a [spatial index](https://postgis.net/workshops/postgis-intro/indexing.html) on `stops.stop_loc`, so that most [PostGIS functions & operators](https://postgis.net/docs/manual-3.2/reference.html#Measurement_Functions) make use of it.
+
+### Searching stops by name
+
+Import with `--stops-name-search` to create a [GIN index](https://www.postgresql.org/docs/15/textsearch-indexes.html) and a `search_stops_by_name` function in the feed's schema.
+
+```sql
+SELECT stop_id, stop_name
+FROM search_stops_by_name('san diego')
+ORDER BY stop_name;
+```
+
+The function matches all words in the query, in any order, against `stops.stop_name`. It uses PostgreSQL's `simple` text search configuration to ignore case and keep common words in place names. For example, `Diego, SAN` matches both `San Diego` and `San Diego Old Town Transportation Center`. Only whole words match, so `San` won't match `Santa`.
 
 ### GraphQL support
 

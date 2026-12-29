@@ -15,7 +15,7 @@ psql -c 'create database multiple_schemas'
 export PGDATABASE='multiple_schemas'
 
 ../cli.js -d --trips-without-shape-id \
-	--schema one \
+	--schema one --stops-name-search \
 	-- amtrak-gtfs-2021-10-06/*.txt \
 	| sponge | psql -b
 
@@ -55,6 +55,26 @@ if [[ "$unequal_stops_1" -ne 0 ]]; then
 fi
 
 # todo: assert that more tables are equal?
+
+# Only the first feed opted into name search. Both words must match, even
+# when the query has different case, punctuation and word order.
+matches=$(psql -X -v ON_ERROR_STOP=1 --csv -t -c "SELECT stop_id FROM one.search_stops_by_name('Diego, SAN') ORDER BY stop_id")
+if [[ "$matches" != $'OLT\nSAN' ]]; then
+	1>&2 echo "unexpected stops matching 'Diego, SAN': $matches"
+	exit 1
+fi
+
+psql -X -v ON_ERROR_STOP=1 <<'SQL'
+DO $$
+BEGIN
+	IF to_regclass('one.stops_name_search_idx') IS NULL
+		OR to_regclass('two.stops_name_search_idx') IS NOT NULL
+		OR to_regprocedure('two.search_stops_by_name(text)') IS NOT NULL THEN
+		RAISE EXCEPTION 'stop name search should only be enabled in schema one';
+	END IF;
+END;
+$$;
+SQL
 
 # put an incompatible version
 psql -c "$(cat << EOF
