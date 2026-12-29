@@ -50,6 +50,9 @@ const {
 		'stops-location-index': {
 			type: 'boolean',
 		},
+		'stops-name-search': {
+			type: 'boolean',
+		},
 		'stats-by-route-date': {
 			type: 'string',
 		},
@@ -115,6 +118,8 @@ Options:
                                     Default if levels.txt has not been provided.
     --stops-location-index        Create a spatial index on stops.stop_loc for efficient
                                     queries by geolocation.
+    --stops-name-search           Create a full-text index and a search_stops_by_name
+                                    function for searching stop names.
     --lower-case-lang-codes       Accept Language Codes (e.g. in feed_info.feed_lang)
                                     with a different casing than the official BCP-47
                                     language tags (as specified by the GTFS spec),
@@ -197,6 +202,7 @@ const opt = {
 	tripsWithoutShapeId: !!flags['trips-without-shape-id'],
 	routesWithoutAgencyId: !!flags['routes-without-agency-id'],
 	stopsLocationIndex: !!flags['stops-location-index'],
+	stopsNameSearch: !!flags['stops-name-search'],
 	statsByRouteIdAndDate: flags['stats-by-route-date'] || 'none',
 	statsByAgencyIdAndRouteIdAndStopAndHour: flags['stats-by-agency-route-stop-hour'] || 'none',
 	statsActiveTripsByHour: flags['stats-active-trips-by-hour'] || 'none',
